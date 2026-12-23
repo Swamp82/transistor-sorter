@@ -3,39 +3,67 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open328A transistor sorter</title>
+<title>Transistor sorter for guitar effects</title>
 <style>
-:root{--bg:#f4f3ef;--card:#fff;--ink:#1d1f21;--mut:#62666b;--line:#d9d7d0;--acc:#0b6158;--ok:#1b7037;--bad:#ab2f22;--warn:#8a5a00}
-@media(prefers-color-scheme:dark){:root{--bg:#17191a;--card:#212426;--ink:#eceae5;--mut:#a3a8ad;--line:#373b3e;--acc:#5cc4b5;--ok:#74cc8c;--bad:#f08d80;--warn:#e5b45c}}
+:root{color-scheme:light dark;--bg:#e6ecec;--card:#fbfdfd;--well:#eef3f3;--ink:#12262b;--mut:#51666b;--line:#cddada;--panel:#0e3a40;--panel2:#0a2b30;--onpanel:#eaf5f4;--onmut:#a9c8c8;--amber:#f4b53f;--acc:#0c5f68;--ok:#17703c;--okbg:#dcf1e3;--warn:#835300;--warnbg:#fbecc9;--bad:#a92c22;--badbg:#fbe1dd;--metal:#c3ced0;--metal2:#8fa0a4}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1517;--card:#142225;--well:#1a2b2f;--ink:#e6efef;--mut:#9db3b6;--line:#294045;--panel:#0f3339;--panel2:#0a2226;--acc:#6fcbd2;--ok:#7fd79b;--okbg:#17392a;--warn:#f0c065;--warnbg:#3a2f14;--bad:#f59a8e;--badbg:#42211e;--metal:#9fb0b3;--metal2:#5f7276}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-main,header{max-width:1360px;margin:auto;padding:16px}
-header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-h1{font-size:1.25rem;margin:0;flex:1 1 200px}h2{font-size:1rem;margin:0 0 10px}
-button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
-button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
-.nums{display:flex;flex-wrap:wrap;gap:28px}.nums b{display:block;font-size:2.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+h1,h2,.nums b,.tag,th button{font-family:Bahnschrift,"DIN Alternate","Roboto Condensed","Segoe UI",system-ui,sans-serif}
+.bar{background:linear-gradient(var(--panel),var(--panel2));color:var(--onpanel);border-bottom:3px solid var(--amber)}
+header{max-width:1400px;margin:auto;padding:18px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.brand{display:flex;align-items:center;gap:14px;flex:1 1 300px}.brand svg{flex:none}
+h1{font-size:1.6rem;line-height:1.15;margin:0;font-weight:600}.brand p{margin:2px 0 0;color:var(--onmut);font-size:.92rem}
+h2{font-size:1.2rem;margin:0 0 14px;font-weight:600}
+main{max-width:1400px;margin:auto;padding:20px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+input,select{background:var(--well)}
+button{cursor:pointer;transition:background .15s,border-color .15s}button:hover{border-color:var(--acc);background:var(--well)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.bar :focus-visible{outline-color:var(--onpanel)}
+.bar button{background:transparent;border-color:#5b8488;color:var(--onpanel)}.bar button:hover{background:#ffffff1c;border-color:var(--onpanel)}
+.bar button.pri{background:var(--amber);border-color:var(--amber);color:#20180a;font-weight:600;padding-inline:18px}.bar button.pri:hover{background:#ffc968}
+#status{display:flex;align-items:center;gap:8px;color:var(--onmut)}#status::before{content:"";width:11px;height:11px;border-radius:50%;background:#57777a}
+#status.on{color:var(--onpanel)}#status.on::before{background:var(--amber);box-shadow:0 0 0 4px #f4b53f40}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:20px}
+.top{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(290px,1fr);gap:20px}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr);gap:0}main{padding:14px}section{padding:16px}}
+.readout{display:flex;flex-wrap:wrap;gap:20px 34px;align-items:center;margin-bottom:14px}
+.nums{display:flex;flex-wrap:wrap;gap:16px 36px;align-items:flex-start}.nums b{display:block;font-size:3.3rem;line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}
+.nums b.g{display:grid;place-items:center;width:3.5rem;height:3.5rem;border-radius:50%;font-size:2.1rem;margin-bottom:4px}
+.part text{font:600 15px Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;fill:var(--ink);text-anchor:middle}
+#last p{margin:6px 0}
 .mut,.nums span,label{color:var(--mut);font-size:.9rem}
 .ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
-.row label{display:grid;gap:3px}.row input[type=number]{width:92px}
+.tag,.g{border-radius:99px}.tag{display:inline-block;padding:2px 11px;font-size:.95rem;font-weight:600}
+.tag.ok,.g.ok{background:var(--okbg)}.tag.warn,.g.warn{background:var(--warnbg)}.tag.bad,.g.bad{background:var(--badbg)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:14px}
+.row label{display:grid;gap:4px}.row input[type=number]{width:100px}.push{margin-left:auto}
+.next{background:var(--well);border-radius:10px;padding:14px 16px}.next input,.next select{background:var(--card)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
-th button{border:0;background:none;padding:0;font-weight:600}
-td input,td select{width:110px;padding:3px 6px}.grade{font-weight:700}.scale{position:relative;height:8px;min-width:90px;margin-top:5px;border-radius:4px;background:linear-gradient(90deg,#2e9e4f,#e3c02f 50%,#cf3a2b)}.scale i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--card)}td.fx{white-space:normal;min-width:210px}pre{max-height:180px;overflow:auto;margin:8px 0 0;white-space:pre-wrap}
+th,td{text-align:left;padding:10px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{border-bottom:2px solid var(--line);color:var(--mut);font-weight:600}tbody tr:last-child td{border-bottom:0}#rows tr:hover{background:var(--well)}
+th button{border:0;background:none;padding:0;min-height:0;font-weight:600;color:var(--mut)}th button:hover{background:none;color:var(--ink)}
+td input,td select{width:106px;padding:4px 8px;min-height:34px}
+.del{border-color:transparent;background:none;color:var(--mut);font-size:1.25rem;line-height:1;padding:4px 10px;min-height:34px}.del:hover{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+.num{font-weight:600;font-size:1.08rem}td small{display:block;color:var(--mut);font-size:.84rem}
+.scale{position:relative;height:8px;min-width:90px;margin-top:6px;border-radius:4px;background:linear-gradient(90deg,#2e9e4f,#e3c02f 50%,#cf3a2b)}.scale i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--card)}
+td .tag{white-space:normal;border-radius:14px;max-width:112px;line-height:1.25;padding-block:4px}td.fx{white-space:normal;min-width:200px;max-width:270px;line-height:1.35}
+details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-weight:600;padding:4px 0}
+#pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}#pairs p{margin:0;background:var(--well);border-radius:10px;padding:12px 16px}
+pre{max-height:180px;overflow:auto;margin:8px 0 0;white-space:pre-wrap;background:var(--well);border-radius:10px;padding:12px}
+#msg{background:var(--warnbg);border-radius:10px;padding:12px 16px;margin:0 0 20px}
 #msg:empty,#info:empty{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Open328A transistor sorter</h1>
-  <span id="status" class="mut" role="status">Not connected</span>
+<div class="bar"><header>
+  <div class="brand"><svg width="46" height="46" viewBox="0 0 46 46" fill="none" stroke="#f4b53f" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="23" cy="23" r="20.5"/><path d="M3 23h14M17 13v20M17 19l13-9V4M17 27l13 9v6"/><path d="M30 36l-3.2-6.3M30 36l-7-.2"/></svg>
+  <div><h1>Transistor sorter</h1><p>Measure, grade and match parts for guitar effects</p></div></div>
+  <span id="status" role="status">Not connected</span>
   <button id="connect" class="pri">Connect tester</button>
   <button id="demo">Try with sample parts</button>
-</header>
+</header></div>
 <main>
 <p id="msg" class="warn" role="alert"></p>
 <div class="top">
@@ -49,12 +77,12 @@ td input,td select{width:110px;padding:3px 6px}.grade{font-weight:700}.scale{pos
 </section>
 </div>
 <section><h2>Your transistors</h2>
-  <div class="row"><label>Part type for the next parts<select id="part"></select></label>
+  <div class="row next"><label>Part type for the next parts<select id="part"></select></label>
   <label>Code for the next part<input id="code" placeholder="e.g. A-01"></label>
   <label>Note for the next parts<input id="name" placeholder="optional"></label></div>
   <div class="row"><label>Find<input id="find" type="search" placeholder="code, type, note, effect"></label>
   <label>Show<select id="filter"><option value="">All</option><option value="ok">Matches only</option></select></label>
-  <button id="csv">Export spreadsheet (CSV)</button><button id="backup">Save backup</button><button id="load">Load backup</button><input id="file" type="file" accept=".json,application/json" hidden><button id="clear">Delete all</button><button id="undo" hidden>Undo delete</button></div>
+  <span class="push"></span><button id="csv">Export spreadsheet (CSV)</button><button id="backup">Save backup</button><button id="load">Load backup</button><input id="file" type="file" accept=".json,application/json" hidden><button id="clear">Delete all</button><button id="undo" hidden>Undo delete</button></div>
   <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
   <p id="info" class="ok" role="status"></p>
   <p id="empty" class="mut">No transistors yet.</p>
@@ -208,8 +236,16 @@ function pairs(){
 
 /* ---- drawing ---- */
 const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
-const COLS=[["id","No."],["code","Code"],["part","Part type"],["grade","Grade"],["fx","Effect idea"],["name","Note"],["pol","Type"],["kind","Material"],["gain","Gain (hFE)"],["leak","Leakage"],["vbe","Vbe"],["pins","Pins 1-2-3"],["res","Result"]];
-const key=(p,k)=>k==="fx"?effects(p)[0]:k==="grade"?(grade(p)?.[0]??"~"):k==="kind"?kind(p):k==="leak"?uA(p):k==="res"?faults(p,target).length:p[k]??"";
+const COLS=[["id","No."],["code","Code"],["part","Part type"],["grade","Grade"],["fx","Effect idea"],["name","Note"],["pol","Measured as"],["gain","Gain (hFE)"],["leak","Leakage"],["vbe","Vbe"],["pins","Pins"],["res","Result"]];
+const key=(p,k)=>k==="pol"?p.pol+kind(p):k==="fx"?effects(p)[0]:k==="grade"?(grade(p)?.[0]??"~"):k==="kind"?kind(p):k==="leak"?uA(p):k==="res"?faults(p,target).length:p[k]??"";
+// the part seen from the front, with the measured leg names under test pins 1, 2 and 3
+function drawing(pins){
+  const N="http://www.w3.org/2000/svg",mk=(t,a,x)=>{const e=document.createElementNS(N,t);for(const k in a)e.setAttribute(k,a[k]);if(x)e.textContent=x;return e;};
+  const v=mk("svg",{class:"part",width:104,height:140,viewBox:"0 0 104 140",role:"img","aria-label":"Pin 1 is "+pins[0]+", pin 2 is "+pins[1]+", pin 3 is "+pins[2]});
+  [24,52,80].forEach((x,i)=>{v.append(mk("path",{d:`M${40+i*12} 62 L${x} 84 V112`,fill:"none",stroke:"var(--metal2)","stroke-width":3,"stroke-linecap":"round"}),mk("text",{x,y:133},pins[i]));});
+  v.append(mk("path",{d:"M30 58V20a22 14 0 0 1 44 0V58Z",fill:"var(--metal)"}),mk("path",{d:"M37 54V21a9 9 0 0 1 6-7V54Z",fill:"#ffffff66"}),mk("rect",{x:25,y:56,width:54,height:8,rx:3,fill:"var(--metal2)"}));
+  return v;
+}
 function verdict(p){const f=faults(p,target);return f.length?["✗ "+f.join(", "),"bad"]:inflated(p)?["? gain may read high","warn"]:["✓ Match","ok"];}
 function render(){
   const L=$("last");
@@ -218,8 +254,8 @@ function render(){
     else{const n=el("div",null,"nums");
       for(const [v,t] of [[cur.gain??"…","Gain (hFE)"],[leakTxt(cur),"Leakage (Iceo)"]]){const d=el("div");d.append(el("b",v),el("span",t));if(t.startsWith("Leakage"))d.append(leakBar(cur));n.append(d);}
       const v=verdict(cur);
-      const g=grade(cur);if(g){const d=el("div");d.append(el("b",g[0],g[2]),el("span","Grade as "+cur.part));n.append(d);}
-      L.append(n,...(g?[el("p",g[1],g[2])]:[el("p","Choose a part type to get a grade.","mut")]),el("p","Effect idea: "+effects(cur)[0],effects(cur)[1]),el("p",v[0]+" – "+target.preset,v[1]),el("p",["No. "+cur.id,cur.code,cur.name,cur.pol,kind(cur),cur.pins&&"pins 1-2-3: "+cur.pins.split("").join("-"),cur.note].filter(Boolean).join(" · "),"mut"));}
+      const g=grade(cur);if(g){const d=el("div");d.append(el("b",g[0],"g "+g[2]),el("span","Grade as "+cur.part));n.append(d);}
+      const box=el("div",null,"readout");if(cur.pins)box.append(drawing(cur.pins));box.append(n);L.append(box,...(g?[el("p",g[1],g[2])]:[el("p","Choose a part type to get a grade.","mut")]),el("p","Effect idea: "+effects(cur)[0],effects(cur)[1]),el("p",v[0]+" – "+target.preset,v[1]),el("p",["No. "+cur.id,cur.code,cur.name,cur.pol,kind(cur),cur.pins&&"pins 1-2-3: "+cur.pins.split("").join("-"),cur.note].filter(Boolean).join(" · "),"mut"));}
   }
   $("undo").hidden=!removed;
   $("head").replaceChildren(el("th"),...COLS.map(([k,t])=>{const h=el("th"),b=el("button",t+(sort.k===k?(sort.d>0?" ↑":" ↓"):""));b.onclick=()=>{sort={k,d:sort.k===k?-sort.d:1};render();};h.setAttribute("aria-sort",sort.k===k?(sort.d>0?"ascending":"descending"):"none");h.append(b);return h;}));
@@ -230,10 +266,10 @@ function render(){
     const r=el("tr"),v=verdict(p),g=grade(p);
     const box=(k,t)=>{const n=el("td"),i=el("input");i.value=p[k]||"";i.setAttribute("aria-label",t+" of part "+p.id);i.oninput=()=>{p[k]=i.value;save();};i.onblur=()=>setTimeout(render);n.append(i);return n;};
     const pt=el("td"),ps=el("select");fillTypes(ps,p.part);ps.setAttribute("aria-label","Type of part "+p.id);ps.onchange=()=>{p.part=ps.value;save();render();};pt.append(ps);
-    const lt=el("td",leakTxt(p));lt.append(leakBar(p));
-    const gt=el("td",g?g[0]:"–",g?"grade "+g[2]:"");if(g)gt.title=g[1];
-    const d=el("td"),x=el("button","Delete");x.setAttribute("aria-label","Delete part "+p.id);x.onclick=()=>{removed=parts;parts=parts.filter(q=>q!==p);if(cur===p){cur=null;L.replaceChildren(el("p","Ready for the next part.","mut"));}save();render();};d.append(x);
-    r.append(d,el("td",p.id+(p.demo?" (sample)":"")),box("code","Code"),pt,gt,el("td",effects(p)[0],"fx "+effects(p)[1]),box("name","Note"),el("td",p.pol),el("td",kind(p)),el("td",p.gain??"–"),lt,el("td",p.vbe==null?"–":Math.round(p.vbe*1000)+" mV"),el("td",p.pins||"–"),el("td",v[0],v[1]));return r;}));
+    const rt=el("td");rt.append(el("span",v[0],"tag "+v[1]));const ty=el("td",p.pol);ty.append(el("small",kind(p)));const lt=el("td",leakTxt(p));lt.append(leakBar(p));
+    const gt=el("td",g?null:"–");if(g)gt.append(el("span",g[0],"tag "+g[2]));if(g)gt.title=g[1];
+    const d=el("td"),x=el("button","×","del");x.title="Delete";x.setAttribute("aria-label","Delete part "+p.id);x.onclick=()=>{removed=parts;parts=parts.filter(q=>q!==p);if(cur===p){cur=null;L.replaceChildren(el("p","Ready for the next part.","mut"));}save();render();};d.append(x);
+    r.append(d,el("td",p.id+(p.demo?" (sample)":"")),box("code","Code"),pt,gt,el("td",effects(p)[0],"fx "+(effects(p)[1]==="ok"?"":effects(p)[1])),box("name","Note"),ty,el("td",p.gain??"–","num"),lt,el("td",p.vbe==null?"–":Math.round(p.vbe*1000)+" mV"),el("td",p.pins||"–"),rt);return r;}));
   $("empty").hidden=list.length>0;$("empty").textContent=parts.length?"No matches.":"No transistors yet.";
   const P=pairs();$("pairs").replaceChildren(...(P.length?P.map(({a,b})=>el("p",`Q1: no. ${a.id} ${[a.code,a.part||a.pol].filter(Boolean).join(" ")} (gain ${a.gain}, ${leakTxt(a)})  +  Q2: no. ${b.id} ${[b.code,b.part||b.pol].filter(Boolean).join(" ")} (gain ${b.gain}, ${leakTxt(b)})`)):[el("p","No pair yet. You need one part that fits Q1 and one that fits Q2.")]));
 }
@@ -316,7 +352,7 @@ $("connect").onclick=async()=>{
   say("");let p;
   try{p=await navigator.serial.requestPort();}catch{return;}
   try{await p.open({baudRate:9600});}catch{return say("Could not open the adapter. Close other programs that use it, then try again.");}
-  port=p;closing=false;lineBuf="";lastBlank=true;total=odd=0;$("connect").textContent="Disconnect";$("status").textContent="Connected";
+  port=p;closing=false;lineBuf="";lastBlank=true;total=odd=0;$("connect").textContent="Disconnect";$("status").textContent="Connected";$("status").className="on";
   const dec=new TextDecoder("latin1");
   try{while(port.readable&&!closing){reader=port.readable.getReader();
     try{for(;;){const{value:v,done}=await reader.read();if(done)break;feed(dec.decode(v,{stream:true}));}}
@@ -324,7 +360,7 @@ $("connect").onclick=async()=>{
     finally{reader.releaseLock();}}}
   catch{say("The adapter was unplugged. Plug it in and connect again.");}
   try{await port.close();}catch{}
-  port=reader=null;$("connect").textContent="Connect tester";$("status").textContent="Not connected";
+  port=reader=null;$("connect").textContent="Connect tester";$("status").textContent="Not connected";$("status").className="";
 };
 showTarget();showTypes();render();
 </script>
