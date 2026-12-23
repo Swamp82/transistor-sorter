@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open328A transistor sorter</title>
+<style>
+:root{--bg:#f4f3ef;--card:#fff;--ink:#1d1f21;--mut:#62666b;--line:#d9d7d0;--acc:#0b6158;--ok:#1b7037;--bad:#ab2f22;--warn:#8a5a00}
+@media(prefers-color-scheme:dark){:root{--bg:#17191a;--card:#212426;--ink:#eceae5;--mut:#a3a8ad;--line:#373b3e;--acc:#5cc4b5;--ok:#74cc8c;--bad:#f08d80;--warn:#e5b45c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main,header{max-width:1360px;margin:auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:1.25rem;margin:0;flex:1 1 200px}h2{font-size:1rem;margin:0 0 10px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button.pri{background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:600}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.nums{display:flex;flex-wrap:wrap;gap:28px}.nums b{display:block;font-size:2.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.mut,.nums span,label{color:var(--mut);font-size:.9rem}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:10px}
+.row label{display:grid;gap:3px}.row input[type=number]{width:92px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap}
+th button{border:0;background:none;padding:0;font-weight:600}
+td input,td select{width:110px;padding:3px 6px}.grade{font-weight:700}.scale{position:relative;height:8px;min-width:90px;margin-top:5px;border-radius:4px;background:linear-gradient(90deg,#2e9e4f,#e3c02f 50%,#cf3a2b)}.scale i{position:absolute;top:-3px;width:4px;height:14px;margin-left:-2px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--card)}td.fx{white-space:normal;min-width:210px}pre{max-height:180px;overflow:auto;margin:8px 0 0;white-space:pre-wrap}
+#msg:empty,#info:empty{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Open328A transistor sorter</h1>
+  <span id="status" class="mut" role="status">Not connected</span>
+  <button id="connect" class="pri">Connect tester</button>
+  <button id="demo">Try with sample parts</button>
+</header>
+<main>
+<p id="msg" class="warn" role="alert"></p>
+<div class="top">
+<section aria-live="polite"><h2>Last test</h2><div id="last"><p class="mut">Connect the tester, put in a transistor and press its button.</p></div></section>
+<section><h2>What are you looking for?</h2>
+  <div class="row"><label>Use<select id="preset"></select></label>
+  <label>Type<select id="pol"><option value="">Any</option><option>PNP</option><option>NPN</option></select></label></div>
+  <div class="row"><label>Gain from<input id="gmin" type="number" min="0"></label><label>to<input id="gmax" type="number" min="0"></label>
+  <label>Max leakage (µA)<input id="lmax" type="number" min="0"></label></div>
+  <p class="mut">Presets are starting points for germanium parts. Change them to suit your ear and circuit.</p>
+</section>
+</div>
+<section><h2>Your transistors</h2>
+  <div class="row"><label>Part type for the next parts<select id="part"></select></label>
+  <label>Code for the next part<input id="code" placeholder="e.g. A-01"></label>
+  <label>Note for the next parts<input id="name" placeholder="optional"></label></div>
+  <div class="row"><label>Find<input id="find" type="search" placeholder="code, type, note, effect"></label>
+  <label>Show<select id="filter"><option value="">All</option><option value="ok">Matches only</option></select></label>
+  <button id="csv">Export spreadsheet (CSV)</button><button id="backup">Save backup</button><button id="load">Load backup</button><input id="file" type="file" accept=".json,application/json" hidden><button id="clear">Delete all</button><button id="undo" hidden>Undo delete</button></div>
+  <div class="scroll"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table></div>
+  <p id="info" class="ok" role="status"></p>
+  <p id="empty" class="mut">No transistors yet.</p>
+  <p class="mut">A code that ends in a number counts up by itself: A-01, A-02, and so on. Your list is kept in this browser only: use "Save backup" to keep a copy or move it to another computer.</p>
+  <details><summary>How the grade works</summary><p class="mut"><b>A</b>: gain in the datasheet range and leakage at most half the limit. <b>B</b>: gain and leakage within the limits. <b>C</b>: up to 20% outside the gain range, or up to twice the leakage limit. <b>D</b>: further out. <b>?</b>: the part does not match the chosen type.<br>
+  Datasheets give leakage as Icbo, but the tester measures Iceo, so the app estimates Icbo as Iceo ÷ (gain + 1). Many datasheets give gain at a higher current than the tester uses, so a grade is a guide, not proof that a part is good or genuine. A good grade does not mean it suits your circuit: see "Effect idea" for that.</p><p class="mut">"Effect idea" uses common rules of thumb for gain and leakage, not datasheets. Pinout, noise and your own ears still decide. The leakage bar runs from 0 (green) to 500 µA (red) for germanium and to 1 µA for silicon. "Result" only checks the values set under "What are you looking for?".</p><div class="scroll"><table><thead><tr><th>Type</th><th>Gain range</th><th>Measured at</th><th>Max Icbo</th></tr></thead><tbody id="specs"></tbody></table></div></details>
+  <details><summary>Add your own part type</summary><form id="own" class="row"><label>Type<input id="oname" required placeholder="e.g. MP38A"></label><label>Polarity<select id="opol"><option>PNP</option><option>NPN</option></select></label><label>Material<select id="omat"><option>Germanium</option><option>Silicon</option></select></label><label>Gain from<input id="omin" type="number" min="1" required></label><label>to<input id="omax" type="number" min="1"></label><label>Max Icbo (µA)<input id="oleak" type="number" min="0" step="any"></label><button>Save type</button></form></details>
+</section>
+<section><h2>Fuzz Face pairs</h2><p class="mut">Best Q1 and Q2 of the same type, using the two Fuzz Face presets. Each part is used once.</p><div id="pairs"></div></section>
+<details><summary>Raw text from the tester</summary><pre id="raw"></pre></details>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), KEY="open328a.v1";
+const PRESETS={
+ "Fuzz Face Q1":{gmin:70,gmax:90,lmax:200},
+ "Fuzz Face Q2":{gmin:100,gmax:130,lmax:300},
+ "Treble booster":{gmin:70,gmax:110,lmax:200},
+ "Custom":null};
+/* gain range [min,max], collector current in mA it is specified at, max Icbo in µA (null: not found, general limit used).
+   Sources: sound-au.com/trans.htm; Central Semiconductor 2N1303 series; 2N404, BC107-109, 2N3904/06 datasheets; NKT275 from sellers only. */
+const G="Germanium",Si="Silicon",SPECS={
+ AC125:["PNP",G,50,150,2,null,"typ. 100"],AC126:["PNP",G,70,210,2,null,"typ. 140"],AC127:["NPN",G,53,158,500,null,"typ. 105"],
+ AC128:["PNP",G,60,175,300,10],AC132:["PNP",G,58,173,50,null,"typ. 115"],AC187:["NPN",G,100,500,300,null],AC188:["PNP",G,100,500,300,null],
+ NKT275:["PNP",G,50,250,null,10,"seller data"],OC44:["PNP",G,45,225,1,null],OC45:["PNP",G,25,125,1,null],OC71:["PNP",G,30,75,3,null],OC72:["PNP",G,45,120,10,null],OC75:["PNP",G,60,130,3,null],
+ "2N404":["PNP",G,30,null,12,5],"2N1303":["PNP",G,20,null,10,10],"2N1305":["PNP",G,40,null,10,10],"2N1307":["PNP",G,60,null,10,10],"2N1309":["PNP",G,80,null,10,10],
+ BC107:["NPN",Si,110,450,2,null],BC108:["NPN",Si,110,800,2,null],BC108A:["NPN",Si,110,220,2,null],BC108B:["NPN",Si,200,450,2,null],BC108C:["NPN",Si,420,800,2,null],
+ BC109:["NPN",Si,200,800,2,null],BC109B:["NPN",Si,200,450,2,null],BC109C:["NPN",Si,420,800,2,null],BC547:["NPN",Si,110,800,2,null],BC548:["NPN",Si,110,800,2,null],BC549:["NPN",Si,200,800,2,null],BC549C:["NPN",Si,420,800,2,null],
+ "2N3904":["NPN",Si,70,300,1,null,"max at 10 mA"],"2N3906":["PNP",Si,80,300,1,null,"max at 10 mA"]};
+const LEAK={Germanium:10,Silicon:.05};
+let own={};
+const spec=n=>Object.hasOwn(own,n)?own[n]:Object.hasOwn(SPECS,n)?SPECS[n]:null;
+let parts=[],sort={k:"id",d:-1},cur=null,lineBuf="",lastBlank=true,odd=0,total=0;
+let nextPart="",removed=null;   // removed: the list as it was before the last delete
+let target={preset:"Fuzz Face Q1",pol:"",...PRESETS["Fuzz Face Q1"]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s){parts=s.parts||[];target=s.target||target;$("name").value=s.name||"";$("code").value=s.code||"";own=s.own||{};nextPart=s.part||"";}}catch{}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({parts:parts.filter(p=>!p.demo),target,name:$("name").value,code:$("code").value,part:nextPart,own}));}catch{say("This browser is not saving your list. Export it before closing.");}}
+const say=t=>$("msg").textContent=t;
+
+/* ---- parser: text the firmware prints for each part ---- */
+const MUL={f:1e-15,p:1e-12,n:1e-9,u:1e-6,"µ":1e-6,m:1e-3,"":1,k:1e3,M:1e6};
+function value(s){const m=/^(-?\d+(?:\.\d+)?)([fpnuµmkM]?)[AVFRH]?$/.exec(s);return m?+m[1]*MUL[m[2]]:null;}
+function begin(line){
+  const bjt=/^BJT (NPN|PNP)(\+)?/.exec(line);
+  cur={line,bjt:!!bjt};
+  if(!bjt){render();return;}
+  cur={id:parts.reduce((a,p)=>Math.max(a,p.id),0)+1,time:new Date().toISOString(),name:$("name").value.trim(),part:demoOn?(bjt[1]==="PNP"?"AC128":"BC108"):nextPart,code:demoOn?"":$("code").value.trim(),pol:bjt[1],bjt:true,demo:demoOn||undefined,
+    note:bjt[2]?"built-in diode":""};
+  parts.push(cur);
+  if(!demoOn)$("code").value=bump($("code").value.trim());
+}
+const bump=c=>c.replace(/\d+$/,n=>String(+n+1).padStart(n.length,"0"));
+function onLine(line){
+  line=line.replace(/[^\x20-\x7eµ]/g,"").trim();
+  if(!line){lastBlank=true;return;}
+  $("raw").textContent=($("raw").textContent+line+"\n").slice(-6000);$("raw").scrollTop=1e6;
+  // some versions end one part and start the next without a clean blank line
+  if(/^BJT (NPN|PNP)/.test(line)||lastBlank||!cur)begin(line);
+  else if(cur.bjt){
+    let m;
+    if(m=/^123=([BCE]{3})/.exec(line)){cur.pins=m[1];if(/C.*E/.test(line.slice(7)))cur.note="built-in diode";}
+    else if(m=/^hFE (\d+(?:\.\d+)?)([kM]?)(?: ([ec]))?$/.exec(line)){cur.gain=+m[1]*MUL[m[2]];cur.circuit=m[3];}
+    else if(m=/^hFEr (\d+(?:\.\d+)?)([kM]?)/.exec(line))cur.rgain=+m[1]*MUL[m[2]];
+    else if(m=/^I_[CE] (\S+)$/.exec(line))cur.ic=value(m[1]);
+    else if(m=/^Vbe (\S+)$/.exec(line))cur.vbe=value(m[1]);
+    else if(m=/^Iceo (\S+)$/.exec(line))cur.leak=value(m[1]);
+    else if(/\[\]/.test(line))cur.note="built-in B-E resistor: gain not valid";
+  }
+  lastBlank=false;
+  if(cur.bjt)save();
+  render();
+}
+function feed(text){
+  for(const c of text){total++;if(c>"\x7e"||(c<" "&&!"\r\n".includes(c)))odd++;}
+  if(total>60){if(odd/total>.25)say("The text is garbled. Check the GND wire and that RXD goes to chip pin 6.");total=odd=0;}
+  lineBuf+=text;let i;
+  while((i=lineBuf.indexOf("\n"))>=0){const l=lineBuf.slice(0,i);lineBuf=lineBuf.slice(i+1);onLine(l);}
+}
+
+/* ---- judging ---- */
+const uA=p=>p.leak==null?0:p.leak*1e6;
+const leakTxt=p=>p.gain==null?"–":p.leak==null?"<0.05 µA":uA(p)>=1000?(uA(p)/1000).toFixed(2)+" mA":uA(p).toFixed(uA(p)<10?2:0)+" µA";
+const kind=p=>p.vbe==null?"":p.vbe<.5?"Germanium":"Silicon";
+const invalid=p=>/not valid/.test(p.note||"");
+function faults(p,t){
+  const f=[];
+  if(p.gain==null||invalid(p))return ["no usable gain"];
+  if(t.pol&&p.pol!==t.pol)f.push("wrong type");
+  if(p.gain<t.gmin)f.push("gain low");if(p.gain>t.gmax)f.push("gain high");
+  if(uA(p)>t.lmax)f.push("too leaky");
+  return f;
+}
+// grade against the datasheet: [letter, explanation, css class] or null when no type is chosen
+function grade(p){
+  const s=spec(p.part);if(!s)return null;
+  const [pol,mat,lo,hi,,lim]=s;
+  if(p.gain==null||invalid(p))return["?","no usable gain","warn"];
+  if(p.pol!==pol)return["?",`${p.part} is ${pol}, this part is ${p.pol}`,"bad"];
+  if(kind(p)&&kind(p)!==mat)return["?",`${p.part} is ${mat.toLowerCase()}, this part looks like ${kind(p).toLowerCase()}`,"bad"];
+  const L=lim??LEAK[mat],cbo=uA(p)/(p.gain+1),range=hi?lo+"–"+hi:"at least "+lo,why=[];
+  let n=0;
+  if(p.gain<lo){n=p.gain>=lo*.8?2:3;why.push(`gain ${p.gain} is below ${range}`);}
+  else if(hi&&p.gain>hi){n=p.gain<=hi*1.2?2:3;why.push(`gain ${p.gain} is above ${range}`);}
+  else why.push(`gain ${p.gain} is in range (${range})`);
+  const of=`${L} µA${lim==null?" (general limit)":""}`,est=cbo<.01?"too small to measure":"about "+cbo.toFixed(cbo<1?2:1)+" µA";
+  if(cbo>L){n=Math.max(n,cbo<=2*L?2:3);why.push(`leakage too high: Icbo ${est}, limit ${of}`);}
+  else{if(cbo>L/2)n=Math.max(n,1);why.push(`leakage OK: Icbo ${est}, limit ${of}`);}
+  return["ABCD"[n],why.join("; "),n<2?"ok":n<3?"warn":"bad"];
+}
+// rule-of-thumb uses from the measured values: [text, css class]
+function effects(p){
+  if(p.gain==null||invalid(p))return["–",""];
+  const g=p.gain,l=uA(p),k=kind(p);
+  if(!k)return["–",""];
+  if(inflated(p))return["Gain may read high: retest before choosing","warn"];
+  const fx=[];
+  if(k===Si){
+    if(l>1)return["Leaky for silicon, possibly damaged: avoid","bad"];
+    if(g>=100&&g<=250)fx.push("silicon Fuzz Face Q1");
+    if(g>=200&&g<=450)fx.push("silicon Fuzz Face Q2");
+    if(g>=350)fx.push("Big Muff type fuzz","clean booster");
+    return fx.length?["Suitable for "+fx.join(", "),"ok"]:["Low gain: buffer or switching","warn"];
+  }
+  if(l>500)return["Too leaky for most effects","bad"];
+  for(const [n,t] of [["Fuzz Face Q1","Fuzz Face Q1"],["Fuzz Face Q2","Fuzz Face Q2"],["Treble booster","treble booster"]])
+    if(!faults(p,{...PRESETS[n],pol:""}).length)fx.push(t);
+  if(g>=50&&g<70&&l<=300)fx.push("low-gain fuzz stage (Tone Bender MkII Q1/Q2 style)");
+  if(fx.length)return["Suitable for "+fx.join(", "),"ok"];
+  if(g<50)return["Low gain: use as a germanium clipping diode","warn"];
+  if(g>130)return["High gain: fuzz, but may be hard to bias","warn"];
+  return["Usable gain, but leaky: may need bias adjustment","warn"];
+}
+// leakage bar: full red at the limit where effects() says too leaky
+const LEAKMAX={Germanium:500,Silicon:1};
+const leakPos=p=>Math.min(1,uA(p)/LEAKMAX[kind(p)]);
+function leakBar(p){
+  if(p.gain==null||!kind(p))return "";
+  const b=el("div",null,"scale"),i=el("i");i.style.left=(2+leakPos(p)*96)+"%";b.append(i);
+  b.title=`Green is low. Red is ${LEAKMAX[kind(p)]} µA or more for ${kind(p).toLowerCase()}.`;return b;
+}
+const inflated=p=>p.circuit==="c"&&uA(p)>12;
+function pairs(){
+  const A=PRESETS["Fuzz Face Q1"],B=PRESETS["Fuzz Face Q2"],mid=t=>(t.gmin+t.gmax)/2,c=[];
+  const fit=(p,t)=>!faults(p,{...t,pol:""}).length&&!inflated(p);
+  for(const a of parts)if(fit(a,A))for(const b of parts)if(a!==b&&a.pol===b.pol&&kind(a)===kind(b)&&fit(b,B))
+    c.push({a,b,s:Math.abs(a.gain-mid(A))/20+Math.abs(b.gain-mid(B))/30+(uA(a)+uA(b))/500});
+  c.sort((x,y)=>x.s-y.s);const used=new Set(),out=[];
+  for(const x of c)if(!used.has(x.a)&&!used.has(x.b)){used.add(x.a).add(x.b);out.push(x);}
+  return out;
+}
+
+/* ---- drawing ---- */
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e;};
+const COLS=[["id","No."],["code","Code"],["part","Part type"],["grade","Grade"],["fx","Effect idea"],["name","Note"],["pol","Type"],["kind","Material"],["gain","Gain (hFE)"],["leak","Leakage"],["vbe","Vbe"],["pins","Pins 1-2-3"],["res","Result"]];
+const key=(p,k)=>k==="fx"?effects(p)[0]:k==="grade"?(grade(p)?.[0]??"~"):k==="kind"?kind(p):k==="leak"?uA(p):k==="res"?faults(p,target).length:p[k]??"";
+function verdict(p){const f=faults(p,target);return f.length?["✗ "+f.join(", "),"bad"]:inflated(p)?["? gain may read high","warn"]:["✓ Match","ok"];}
+function render(){
+  const L=$("last");
+  if(cur){L.replaceChildren();
+    if(!cur.bjt){L.append(el("p",cur.line),el("p","Not a normal transistor reading, so it was not added. Very leaky germanium parts (over about 1.4 mA) also end up here.","mut"));}
+    else{const n=el("div",null,"nums");
+      for(const [v,t] of [[cur.gain??"…","Gain (hFE)"],[leakTxt(cur),"Leakage (Iceo)"]]){const d=el("div");d.append(el("b",v),el("span",t));if(t.startsWith("Leakage"))d.append(leakBar(cur));n.append(d);}
+      const v=verdict(cur);
+      const g=grade(cur);if(g){const d=el("div");d.append(el("b",g[0],g[2]),el("span","Grade as "+cur.part));n.append(d);}
+      L.append(n,...(g?[el("p",g[1],g[2])]:[el("p","Choose a part type to get a grade.","mut")]),el("p","Effect idea: "+effects(cur)[0],effects(cur)[1]),el("p",v[0]+" – "+target.preset,v[1]),el("p",["No. "+cur.id,cur.code,cur.name,cur.pol,kind(cur),cur.pins&&"pins 1-2-3: "+cur.pins.split("").join("-"),cur.note].filter(Boolean).join(" · "),"mut"));}
+  }
+  $("undo").hidden=!removed;
+  $("head").replaceChildren(el("th"),...COLS.map(([k,t])=>{const h=el("th"),b=el("button",t+(sort.k===k?(sort.d>0?" ↑":" ↓"):""));b.onclick=()=>{sort={k,d:sort.k===k?-sort.d:1};render();};h.setAttribute("aria-sort",sort.k===k?(sort.d>0?"ascending":"descending"):"none");h.append(b);return h;}));
+  const q=$("find").value.trim().toLowerCase();
+  const list=parts.filter(p=>($("filter").value!=="ok"||verdict(p)[1]==="ok")&&(!q||[p.code,p.part,p.name,effects(p)[0]].some(t=>(t||"").toLowerCase().includes(q)))).sort((a,b)=>{const x=key(a,sort.k),y=key(b,sort.k);return (typeof x==="string"&&typeof y==="string"?x.localeCompare(y,undefined,{numeric:true}):x<y?-1:x>y?1:0)*sort.d;});
+  if(!$("rows").contains(document.activeElement)||document.activeElement.tagName!=="INPUT")
+  $("rows").replaceChildren(...list.map(p=>{
+    const r=el("tr"),v=verdict(p),g=grade(p);
+    const box=(k,t)=>{const n=el("td"),i=el("input");i.value=p[k]||"";i.setAttribute("aria-label",t+" of part "+p.id);i.oninput=()=>{p[k]=i.value;save();};i.onblur=()=>setTimeout(render);n.append(i);return n;};
+    const pt=el("td"),ps=el("select");fillTypes(ps,p.part);ps.setAttribute("aria-label","Type of part "+p.id);ps.onchange=()=>{p.part=ps.value;save();render();};pt.append(ps);
+    const lt=el("td",leakTxt(p));lt.append(leakBar(p));
+    const gt=el("td",g?g[0]:"–",g?"grade "+g[2]:"");if(g)gt.title=g[1];
+    const d=el("td"),x=el("button","Delete");x.setAttribute("aria-label","Delete part "+p.id);x.onclick=()=>{removed=parts;parts=parts.filter(q=>q!==p);if(cur===p){cur=null;L.replaceChildren(el("p","Ready for the next part.","mut"));}save();render();};d.append(x);
+    r.append(d,el("td",p.id+(p.demo?" (sample)":"")),box("code","Code"),pt,gt,el("td",effects(p)[0],"fx "+effects(p)[1]),box("name","Note"),el("td",p.pol),el("td",kind(p)),el("td",p.gain??"–"),lt,el("td",p.vbe==null?"–":Math.round(p.vbe*1000)+" mV"),el("td",p.pins||"–"),el("td",v[0],v[1]));return r;}));
+  $("empty").hidden=list.length>0;$("empty").textContent=parts.length?"No matches.":"No transistors yet.";
+  const P=pairs();$("pairs").replaceChildren(...(P.length?P.map(({a,b})=>el("p",`Q1: no. ${a.id} ${[a.code,a.part||a.pol].filter(Boolean).join(" ")} (gain ${a.gain}, ${leakTxt(a)})  +  Q2: no. ${b.id} ${[b.code,b.part||b.pol].filter(Boolean).join(" ")} (gain ${b.gain}, ${leakTxt(b)})`)):[el("p","No pair yet. You need one part that fits Q1 and one that fits Q2.")]));
+}
+
+/* ---- controls ---- */
+function fillTypes(sel,val){
+  const groups=[["Your types",Object.keys(own)]];
+  for(const m of [G,Si])for(const pol of ["PNP","NPN"])groups.push([m+" "+pol,Object.keys(SPECS).filter(k=>!Object.hasOwn(own,k)&&SPECS[k][0]===pol&&SPECS[k][1]===m)]);
+  sel.replaceChildren(new Option("Not set",""),...groups.filter(g=>g[1].length).map(([t,ks])=>{const o=el("optgroup");o.label=t;o.append(...ks.map(k=>new Option(k,k)));return o;}));
+  if(val&&!spec(val))sel.append(new Option(val,val));
+  sel.value=val||"";
+}
+function showTypes(){
+  fillTypes($("part"),nextPart);
+  $("specs").replaceChildren(...Object.entries({...SPECS,...own}).map(([k,s])=>{const r=el("tr");r.append(el("td",k),el("td",(s[3]?s[2]+"–"+s[3]:"min. "+s[2])+(s[6]?" ("+s[6]+")":"")),el("td",s[4]?s[4]+" mA":"–"),el("td",s[5]!=null?s[5]+" µA":LEAK[s[1]]+" µA (general limit)"));return r;}));
+}
+$("part").onchange=e=>{nextPart=e.target.value;save();};
+$("code").oninput=save;$("find").oninput=()=>render();
+$("own").onsubmit=e=>{e.preventDefault();const n=$("oname").value.trim(),num=id=>$(id).value===""?null:+$(id).value,lo=num("omin"),hi=num("omax");
+  if(!n)return;if(hi!=null&&hi<lo)return say("The highest gain must be above the lowest gain.");
+  say("");own[n]=[$("opol").value,$("omat").value,lo,hi,null,num("oleak"),"your values"];nextPart=n;save();showTypes();render();e.target.reset();};
+for(const k in PRESETS)$("preset").append(el("option",k));
+function showTarget(){$("preset").value=target.preset;$("pol").value=target.pol;for(const k of["gmin","gmax","lmax"])$(k).value=target[k];}
+$("preset").onchange=e=>{target={...target,...PRESETS[e.target.value],preset:e.target.value};showTarget();save();render();};
+$("pol").onchange=e=>{target.pol=e.target.value;save();render();};
+for(const k of["gmin","gmax","lmax"])$(k).oninput=e=>{target[k]=+e.target.value;target.preset=$("preset").value="Custom";save();render();};
+$("name").oninput=save;$("filter").onchange=render;
+$("undo").onclick=()=>{   // put back what was deleted, keep anything measured since
+  const back=removed.filter(p=>!parts.includes(p));removed=null;let id=Math.max(0,...parts.map(p=>p.id),...back.map(p=>p.id));
+  for(const p of back){if(parts.some(q=>q.id===p.id))p.id=++id;parts.push(p);}
+  save();render();};
+$("clear").onclick=()=>{if(parts.length&&confirm("Delete all "+parts.length+" transistors from the list?")){removed=parts;parts=[];cur=null;$("last").replaceChildren(el("p","Ready for the next part.","mut"));save();render();}};
+function csvText(){
+  const q=s=>{s=String(s??"");if(/^[=+\-@]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+  return "\ufeff"+[["No","Code","Part type","Grade","Grade reason","Effect idea","Note","Polarity","Material","Gain hFE","Leakage uA","Vbe mV","Pins 1-2-3","Result for "+target.preset,"Remark","Time"],
+   ...parts.filter(p=>!p.demo).map(p=>[p.id,p.code,p.part,grade(p)?.[0],grade(p)?.[1],effects(p)[0],p.name,p.pol,kind(p),p.gain,p.gain==null?"":p.leak==null?"<0.05":+uA(p).toFixed(3),p.vbe==null?"":Math.round(p.vbe*1000),p.pins,verdict(p)[0].slice(2),p.note,p.time])].map(r=>r.map(q).join(",")).join("\r\n");
+}
+function download(text,type,name){const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+const backupText=()=>JSON.stringify({app:"open328a",version:1,saved:new Date().toISOString(),parts:parts.filter(p=>!p.demo),own,code:$("code").value,part:nextPart,name:$("name").value,target},null,1);
+$("backup").onclick=()=>{say("");download(backupText(),"application/json","transistors-backup-"+new Date().toISOString().slice(0,10)+".json");};
+const same=(a,b)=>(a.time||"")===(b.time||"")&&a.pol===b.pol&&a.gain===b.gain&&a.leak===b.leak;
+// adds what is missing and never removes or changes what is already in the list
+function restore(text){
+  let b;try{b=JSON.parse(text);}catch{}
+  if(!b||b.app!=="open328a"||!Array.isArray(b.parts))throw new Error("not a backup");
+  const num=v=>typeof v==="number"&&isFinite(v)?v:undefined,str=v=>typeof v==="string"?v.slice(0,200):"",fresh=!parts.some(p=>!p.demo);
+  let id=parts.reduce((a,p)=>Math.max(a,p.id),0),added=0,skipped=0;
+  for(const q of b.parts){
+    if(!q||!["NPN","PNP"].includes(q.pol)){skipped++;continue;}
+    const p={id:num(q.id)??0,time:str(q.time),name:str(q.name),part:str(q.part),code:str(q.code),pol:q.pol,bjt:true,note:str(q.note),pins:str(q.pins)||undefined,circuit:str(q.circuit)||undefined};
+    for(const k of["gain","rgain","ic","vbe","leak"])p[k]=num(q[k]);
+    if(parts.some(x=>same(x,p))){skipped++;continue;}
+    if(p.id<1||parts.some(x=>x.id===p.id))p.id=++id;else id=Math.max(id,p.id);
+    parts.push(p);added++;
+  }
+  for(const [k,v] of Object.entries(b.own&&typeof b.own==="object"?b.own:{}))
+    if(!Object.hasOwn(own,k)&&Array.isArray(v)&&["NPN","PNP"].includes(v[0])&&[G,Si].includes(v[1])&&num(v[2]))own[k.slice(0,40)]=[v[0],v[1],v[2],num(v[3])??null,null,num(v[5])??null,"your values"];
+  if(fresh){$("code").value=str(b.code);$("name").value=str(b.name);nextPart=str(b.part);
+    const t=b.target;if(t&&Object.hasOwn(PRESETS,t.preset)&&["","PNP","NPN"].includes(t.pol)&&["gmin","gmax","lmax"].every(k=>num(t[k])!=null)){target={preset:t.preset,pol:t.pol,gmin:t.gmin,gmax:t.gmax,lmax:t.lmax};showTarget();}}
+  save();showTypes();render();return{added,skipped};
+}
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;say("");$("info").textContent="";
+  try{const n=restore(await f.text());$("info").textContent=`Backup loaded: ${n.added} added`+(n.skipped?`, ${n.skipped} skipped (already in the list or not readable)`:"")+".";}
+  catch{say("That file is not a backup from this app. Nothing was changed.");}};
+$("csv").onclick=()=>{if(!parts.some(p=>!p.demo))return say("There are no measured transistors to export yet.");say("");download(csvText(),"text/csv","transistors.csv");};
+
+let demoOn=false;
+$("demo").onclick=()=>{
+  if(parts.some(p=>p.demo)){parts=parts.filter(p=>!p.demo);cur=null;$("last").replaceChildren(el("p","Sample parts removed.","mut"));$("demo").textContent="Try with sample parts";render();return;}
+  demoOn=true;const s=(t,p,g,l,v,c="e")=>`\r\nBJT ${t}\r\n123=${p}\r\nhFE ${g} ${c}\r\nI_C -1.20mA\r\nhFEr 6\r\nVbe ${v}mV\r\n${l?"Iceo "+l+"\r\n":""}`;
+  lastBlank=true;feed(s("PNP","EBC",78,"92.4uA",148)+s("PNP","EBC",118,"165.0uA",139)+s("PNP","CBE",96,"640uA",121)+s("PNP","EBC",54,"48.1uA",155)+s("NPN","CBE",412,"",668,"c"));
+  demoOn=false;$("demo").textContent="Remove sample parts";
+};
+
+let port=null,reader=null,closing=false;
+$("connect").onclick=async()=>{
+  if(port){closing=true;try{await reader?.cancel();}catch{}return;}
+  if(!("serial" in navigator))return say("This browser cannot reach the USB adapter. Open this page in Chrome or Edge on a computer.");
+  say("");let p;
+  try{p=await navigator.serial.requestPort();}catch{return;}
+  try{await p.open({baudRate:9600});}catch{return say("Could not open the adapter. Close other programs that use it, then try again.");}
+  port=p;closing=false;lineBuf="";lastBlank=true;total=odd=0;$("connect").textContent="Disconnect";$("status").textContent="Connected";
+  const dec=new TextDecoder("latin1");
+  try{while(port.readable&&!closing){reader=port.readable.getReader();
+    try{for(;;){const{value:v,done}=await reader.read();if(done)break;feed(dec.decode(v,{stream:true}));}}
+    catch(e){if(e.name==="NetworkError")throw e;}   // noise on the wire: carry on
+    finally{reader.releaseLock();}}}
+  catch{say("The adapter was unplugged. Plug it in and connect again.");}
+  try{await port.close();}catch{}
+  port=reader=null;$("connect").textContent="Connect tester";$("status").textContent="Not connected";
+};
+showTarget();showTypes();render();
+</script>
+</body>
+</html>

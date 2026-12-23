@@ -1,0 +1,6 @@
+# only the web app is published
+/*
+!/index.html
+!/README.md
+!/.gitignore
+!/.nojekyll
